@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data: downloaded from EVDS / Yahoo, never committed (Borsa Istanbul owns BIST data rights)
+data/raw/*
+data/interim/*
+data/processed/*
+!data/**/.gitkeep
+
+# Large intermediate backtest outputs (tables and figures ARE committed)
+results/backtests/*
+!results/backtests/.gitkeep
+
+# Literature PDFs are copyrighted: keep only your own notes in research/
+research/*.pdf
+
+# OS
+.DS_Store
