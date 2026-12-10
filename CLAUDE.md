@@ -14,7 +14,7 @@ Does a 10-month moving-average timing rule improve real, risk-adjusted returns f
 - RQ1: Does timing cut drawdowns asset by asset?
 - RQ2: Does an equal-weight timed portfolio beat equal-weight buy-and-hold in real TRY?
 - RQ3: Does the signal currency matter (nominal TRY vs real TRY vs USD prices)?
-- RQ4: Where should money go on an exit signal? Options: money market fund (PPF) proxy, 1-month TL deposits, Turkish Eurobonds (USD), gold.
+- RQ4: Where should money go on an exit signal? Options: money market fund (PPF) proxy, 1-month TRY deposits (`TP.TRY.MT01`), 1-month USD deposits (`TP.USD.MT01`, replaces Eurobonds: no Eurobond index was obtainable), gold.
 - RQ5: Do the benefits differ across regimes (crises vs tight-policy periods)?
 
 ## Asset universe (decided)
@@ -22,11 +22,11 @@ Does a 10-month moving-average timing rule improve real, risk-adjusted returns f
 | Faber (US) | This paper (Turkey, TRY) | Status |
 |---|---|---|
 | US stocks (S&P 500) | BIST 100 Return Index (XU100_CFNNTLTL), EVDS `TP.MK.G.BILESIK` | downloaded |
-| Foreign stocks (MSCI EAFE) | Global equities in TRY: MSCI World or S&P 500 total return x USD/TRY | to do |
-| US 10y Treasury | Turkish government bonds: BIST-KYD DIBS index (nominal) | to do |
-| Commodities (GSCI) | Gram gold in TRY | to do |
-| REITs (NAREIT) | BIST GYO (REIT) index, return version if available | to do |
-| Cash (90-day T-bill) | PPF proxy: mix of BIST-KYD Repo (Brut) and BIST-KYD DIBS 91 Gun, mirroring typical money market fund benchmarks | to do |
+| Foreign stocks (MSCI EAFE) | S&P 500 (SPY, dividend-adjusted, Yahoo Finance) x USD/TRY | downloaded |
+| US 10y Treasury | Turkish government bonds: constant-maturity 2-year par bond, repriced monthly from the investing.com 2-year benchmark yield (`src/preprocessing/build_bond_returns.py`). BIST-KYD indices were not obtainable. | yield data to download |
+| Commodities (GSCI) | Gram gold in TRY: EVDS `TP.MK.T.KAP.Y` (to 2018-06) spliced with `TP.ALTINPIYASA.KAP02` (from 2018-07), TRY/kg / 1000 | partly downloaded |
+| REITs (NAREIT) | BIST REIT index XGMYO, price index from investing.com (dividends handled by a sensitivity test) | downloaded |
+| Cash (90-day T-bill) | Money market fund (PPF) proxy: CBRT interbank overnight rate (`TP.PY.P06.ON`) accrued daily into an index; checked against the BIST TLREF index from 2019 | downloaded |
 
 Not assets, used for conversion only: TUIK CPI (`TP.TUKFIY2025.GENEL`, downloaded) for real TRY; USD/TRY for USD results and for converting global equities.
 
@@ -43,7 +43,9 @@ USD/TRY was deliberately dropped as an asset: holding dollars is a hedge, not an
 
 ## Data pipeline
 
-1. `src/data_collection/*.py` downloads from EVDS into `data/raw/`. Never edit files in `data/raw/`.
+1. `config/series.yaml` lists every series (EVDS code or Yahoo ticker, role, output file). `src/data_collection/download_data.py` downloads them into `data/raw/` and never overwrites existing files unless `--refresh` is given. Never edit files in `data/raw/`.
+   - `src/data_collection/find_evds_series.py` searches the EVDS catalogue and writes candidate codes to `config/evds_candidates.csv`.
+   - EVDS is not reachable from Claude's sandboxes; the user runs EVDS scripts locally.
 2. `src/preprocessing/` converts each series to month-end into `data/interim/`.
 3. Merge into `data/processed/turkey_monthly.csv`. Columns: one per asset (price/index level), plus `CASH` as a monthly return.
 4. `src/backtesting/faber_replication.py --csv data/processed/turkey_monthly.csv` runs the backtest.

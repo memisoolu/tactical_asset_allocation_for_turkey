@@ -1,0 +1,109 @@
+# Data series used in the paper.
+# Codes were chosen from the EVDS catalogue (config/evds_candidates.csv, data/raw/evds_catalog.csv).
+# code: null means the series is NOT available in EVDS and must come from another source.
+#
+# role:
+#   asset     - one of the 5 risky assets in the timing portfolio
+#   cash      - cash leg (money market fund proxy)
+#   exit      - alternative exit asset tested in RQ4
+#   fx        - exchange rate, used for USD results and currency conversion
+#   deflator  - used to compute real TRY returns
+#   check     - used only to validate another series
+#
+# Some series are raw inputs that preprocessing turns into an index:
+#   gold_*            two gold price series spliced into one gram-gold series
+#   *_rate            interest rates (% per year) accrued into a total return index
+
+sample:
+  start: "2005-01-01"   # final start date is set by the shortest series
+
+evds:
+  bist100_tr:
+    code: TP.MK.G.BILESIK
+    description: BIST 100 Return Index (XU100_CFNNTLTL), TRY, total return
+    frequency: daily
+    role: asset
+    file: bist100_total_return.csv
+
+  gold_kg_archive:
+    code: TP.MK.T.KAP.Y
+    description: Istanbul Gold Exchange closing price, TRY/kg (archive, 1995-07 to 2018-06)
+    frequency: daily
+    role: asset
+    file: gold_try_kg_archive.csv
+
+  gold_kg_bist:
+    code: TP.ALTINPIYASA.KAP02
+    description: Borsa Istanbul precious metals market gold closing price, TRY/kg (from 2018-07)
+    frequency: daily
+    role: asset
+    file: gold_try_kg_bist.csv
+    # TP.ALTINPIYASA.KAP05 (TRY/gram contract) was tried first but trades too rarely:
+    # only 231 daily observations between 2018 and 2026.
+
+  overnight_rate:
+    code: TP.PY.P06.ON
+    description: CBRT interbank money market overnight rate, weighted average (% simple, annual); accrued into the cash index
+    frequency: daily
+    role: cash
+    file: overnight_rate.csv
+
+  tlref_index:
+    code: TP.BISTTLREF.KAPANIS
+    description: BIST TLREF index closing value (from 2019-06); checks the overnight cash index
+    frequency: daily
+    role: check
+    file: tlref_index.csv
+
+  deposit_1m_rate:
+    code: TP.TRY.MT01
+    description: TRY deposit rate, maturity up to 1 month (new business, % annual, weekly)
+    frequency: weekly
+    role: exit
+    file: deposit_1m_rate.csv
+
+  usd_try:
+    code: TP.DK.USD.S.YTL
+    description: CBRT indicative USD/TRY selling rate
+    frequency: daily
+    role: fx
+    file: usd_try.csv
+
+  cpi:
+    code: TP.TUKFIY2025.GENEL
+    description: TUIK consumer price index, 2025=100
+    frequency: monthly
+    role: deflator
+    file: cpi.csv
+
+  deposit_1m_usd_rate:
+    code: TP.USD.MT01
+    description: USD deposit rate, maturity up to 1 month (new business, % annual, weekly); replaces the Eurobond exit option
+    frequency: weekly
+    role: exit
+    file: deposit_1m_usd_rate.csv
+
+  # --- not available in EVDS ---
+
+manual:
+  reit_gyo:
+    description: BIST REIT index (XGMYO), PRICE index (no dividends), TRY, monthly
+    source: investing.com, "BIST Real Estate Investment Trusts" historical data, monthly, downloaded 2026-12-10
+    role: asset
+    file: reit_gyo_investing.csv
+    note: Turkish number format (1.234,56); dated at the first day of each month, value = month-end close
+
+  tr_2y_yield:
+    description: Turkey 2-year benchmark government bond yield (% compound annual), monthly
+    source: investing.com, "Turkey 2-Year Bond Yield" historical data, monthly
+    role: asset (input)
+    file: tr_2y_yield_investing.csv
+    note: turned into a constant-maturity bond return index by src/preprocessing/build_bond_returns.py;
+      BIST-KYD bond indices were not obtainable
+
+yahoo:
+  global_equities_usd:
+    ticker: SPY
+    description: S&P 500 ETF, dividend-adjusted (USD); converted to TRY with usd_try
+    role: asset
+    file: global_equities_usd.csv
