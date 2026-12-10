@@ -51,6 +51,9 @@ USD/TRY was deliberately dropped as an asset: holding dollars is a hedge, not an
 4. `src/backtesting/faber_replication.py --csv data/processed/turkey_monthly.csv` runs the backtest.
 
 Known data facts:
+- `src/preprocessing/build_monthly_dataset.py` builds `data/processed/turkey_monthly.csv` (5 assets + CASH) and `turkey_monthly_extra.csv` (USDTRY, CPI, deposit indices, TLREF, cash index).
+- Common sample: 2005-11 to 2026-11. It starts in Nov 2005 because the 2-year yield starts in Sep 2005 and the gold archive has no quotes in Oct 2005. First backtest month with a 10-month SMA: 2006-09.
+- Cash proxy (CBRT interbank overnight) earns about 2 percentage points a year less than the BIST TLREF index (2019-2026, correlation 0.99). Kept as the main cash leg: long history, close to money market fund returns after fees, and conservative for timing (lower cash return hurts the timed portfolio). A TLREF-spliced cash leg is a robustness check.
 - BIST 100 Return: 2005-01-03 to present, daily. Blank values are Turkish public holidays; do not fill them. The July 2020 index rebasing is already adjusted in EVDS (checked).
 - EVDS daily data is fetched in 2-year chunks.
 - EVDS returns column names with dots replaced by underscores (`TP.MK.G.BILESIK` becomes `TP_MK_G_BILESIK`).
