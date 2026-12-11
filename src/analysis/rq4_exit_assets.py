@@ -13,7 +13,8 @@ All variants are compared on the period where every exit series exists (deposits
 2007-10). Results are reported in real TRY and USD; Sharpe ratios use the PPF proxy as the
 risk-free rate in every variant, so they are comparable.
 
-Output: results/tables/rq4_exit_assets.csv, results/figures/rq4_exit_assets_real_try.png
+Output: results/tables/rq4_exit_assets.csv, results/figures/rq4_exit_assets_real_try.png,
+        results/figures/rq4_crisis_2018_2023_real_try.png (crisis window only)
 
 Usage (from the project root):
     python src/analysis/rq4_exit_assets.py
@@ -106,6 +107,7 @@ def main() -> None:
         print()
 
     plot(real, FIGURES / "rq4_exit_assets_real_try.png")
+    plot_crisis(real, FIGURES / "rq4_crisis_2018_2023_real_try.png")
 
 
 def plot(real: pd.DataFrame, path: Path) -> None:
@@ -150,6 +152,66 @@ def plot(real: pd.DataFrame, path: Path) -> None:
     ax.legend(frameon=False, fontsize=8.5, loc="upper left")
     ax.set_title(f"RQ4: exit asset choice, Faber 10-month SMA, real TRY, "
                  f"{real.index[0]:%b %Y} - {real.index[-1]:%b %Y}", loc="left", fontsize=11)
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+    print(f"Figure saved: {path}")
+
+
+CRISIS_START, CRISIS_END = "2018-01", "2023-05"
+CRISIS_LINES = ["buy_and_hold", "ppf", "deposit_usd", "gold"]
+SHOCKS = [("2018-08", "Aug 2018\nlira crash"), ("2021-11", "Nov-Dec 2021\nlira crash")]
+
+
+def plot_crisis(real: pd.DataFrame, path: Path) -> None:
+    """Growth of 1 lira of purchasing power over the 2018-2023 crisis window, four strategies."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.dates as mdates
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker as mticker
+
+    window = real.loc[CRISIS_START:CRISIS_END, CRISIS_LINES]
+    wealth = (1 + window).cumprod()
+    start = wealth.index[0] - pd.offsets.MonthEnd(1)
+    wealth = pd.concat([pd.DataFrame(1.0, index=[start], columns=wealth.columns), wealth])
+
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    for month, label in SHOCKS:
+        m = pd.Timestamp(month) + pd.offsets.MonthEnd(0)
+        ax.axvspan(m - pd.Timedelta(days=30), m + (pd.Timedelta(days=30) if "2021" in month else pd.Timedelta(0)),
+                   color="#efefef", zorder=0, lw=0)
+        ax.text(m, 0.985, label, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=8.5, color="#6b6b6b")
+    ends = []
+    for name in CRISIS_LINES:
+        w = wealth[name]
+        bh = name == "buy_and_hold"
+        ax.plot(w.index, w, color="#4d4d4d" if bh else COLORS[name], lw=1.6 if bh else (2.2 if name == "ppf" else 1.8),
+                ls=(0, (4, 2)) if bh else "-", zorder=4 if bh else 3)   # dashed B&H drawn on top
+        ends.append((w.iloc[-1], name))
+    ends.sort()
+    placed = []
+    for v, name in ends:
+        y = v if not placed or v - placed[-1] > 0.035 else placed[-1] + 0.035
+        placed.append(y)
+        total = v - 1
+        ax.text(wealth.index[-1] + pd.Timedelta(days=25), y, f"{LABELS[name]}  {total:+.0%}",
+                va="center", fontsize=9, color="#1f1f1f")
+    ax.axhline(1, color="#9a9a9a", lw=0.8)
+    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:.1f}"))
+    ax.set_ylabel("Growth of 1 TRY of purchasing power")
+    years = pd.to_datetime([f"{y}-01-01" for y in range(2018, wealth.index[-1].year + 1)])
+    ax.set_xticks(years, [str(d.year) for d in years])
+    ax.set_xlim(wealth.index[0], wealth.index[-1] + pd.Timedelta(days=640))
+    ax.spines["bottom"].set_bounds(mdates.date2num(wealth.index[0]), mdates.date2num(wealth.index[-1]))
+    ax.grid(axis="y", color="#e6e6e6", lw=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.set_title("Currency-crisis window, Jan 2018 - May 2023: cumulative real return by exit asset",
+                 loc="left", fontsize=11)
     fig.tight_layout()
     fig.savefig(path, dpi=160)
     plt.close(fig)

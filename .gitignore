@@ -22,3 +22,6 @@ research/*.pdf
 
 # OS
 .DS_Store
+
+# Notes for the AI coding assistant (kept local)
+CLAUDE.md
