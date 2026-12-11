@@ -129,6 +129,10 @@ results/             tables and figures (committed), monthly backtest outputs (n
 paper/               working paper
 ```
 
+## Author and license
+
+Ahmet Memişoğlu. The code is released under the MIT License (see `LICENSE`). The data are not covered by this license; they belong to their providers (CBRT, Borsa Istanbul, investing.com, Yahoo Finance).
+
 ## Disclaimer
 
 This is academic research on historical data. It is not investment advice.
