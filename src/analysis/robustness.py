@@ -7,7 +7,8 @@ Tests
   1. lookback          SMA length 6, 8, 10, 12 months
   2. costs             one-way transaction cost of 0.1%, 0.25%, 0.5% per switch
   3. leave_one_out     drop each asset in turn (4 assets, 25% each)
-  4. reit_dividends    add an assumed dividend yield of 1%, 2%, 3% a year to the REIT price index
+  4. reit_dividends    add an assumed dividend yield of 1%, 2%, 3% a year to the REIT price index,
+                       plus the BIST 100 average yield from calibrate_dividend_yield.py if available
   5. cash_tlref        cash leg = BIST TLREF index from 2019-07 (overnight rate before)
   6. subperiods        main backtest split into 2006-09..2017-12, 2018-01..2023-05, 2023-06..end
   7. random_timing     bootstrap: each asset's holding pattern is shifted to a random start
@@ -122,6 +123,17 @@ def main() -> None:
         growth.iloc[0] = 1.0
         p["REIT"] = p["REIT"] * growth.cumprod()
         rows.append(row("reit_dividends", f"REIT + {d:.0%} dividend yield", run(p, cash, extra)))
+
+    calib = TABLES / "bist100_dividend_yield.csv"
+    if calib.exists():
+        d = float(pd.read_csv(calib, index_col="year").loc["average", "dividend_yield"])
+        p = prices.copy()
+        growth = pd.Series(1 + d / 12, index=p.index)
+        growth.iloc[0] = 1.0
+        p["REIT"] = p["REIT"] * growth.cumprod()
+        rows.append(row("reit_dividends", f"REIT + BIST 100 average dividend yield ({d:.2%})", run(p, cash, extra)))
+    else:
+        print("Note: run src/analysis/calibrate_dividend_yield.py to add the calibrated REIT dividend test.")
 
     tlref = extra["TLREF_INDEX"].pct_change(fill_method=None)
     cash_tl = cash.copy()

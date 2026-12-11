@@ -25,6 +25,13 @@ evds:
     role: asset
     file: bist100_total_return.csv
 
+  bist100_price:
+    code: TP.MK.F.BILESIK
+    description: BIST 100 PRICE index (XU100), TRY; with bist100_tr it gives the market dividend yield
+    frequency: daily
+    role: check
+    file: bist100_price.csv
+
   gold_kg_archive:
     code: TP.MK.T.KAP.Y
     description: Istanbul Gold Exchange closing price, TRY/kg (archive, 1995-07 to 2018-06)

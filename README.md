@@ -8,7 +8,7 @@ This project applies Faber's (2007, updated 2013) 10-month moving-average timing
 |---|---|
 | 1. Replicate Faber on US data | Done (`src/backtesting/faber_replication.py`) |
 | 2. Build the Turkish dataset | Done (`src/preprocessing/build_monthly_dataset.py`, 2005-11 to 2026-11) |
-| 3. Main tests (RQ1 to RQ4) | Done (`src/backtesting/run_turkey.py`, `src/analysis/rq4_exit_assets.py`); RQ5 pending |
+| 3. Main tests (RQ1 to RQ5) | Done (`src/backtesting/run_turkey.py`, `src/analysis/rq4_exit_assets.py`, `src/analysis/robustness.py`) |
 | 4. Robustness checks | Done (`src/analysis/robustness.py`) |
 | 5. Write and publish | Not started (`paper/sections/`) |
 
