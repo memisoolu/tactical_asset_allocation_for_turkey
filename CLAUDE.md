@@ -48,7 +48,10 @@ USD/TRY was deliberately dropped as an asset: holding dollars is a hedge, not an
    - EVDS is not reachable from Claude's sandboxes; the user runs EVDS scripts locally.
 2. `src/preprocessing/` converts each series to month-end into `data/interim/`.
 3. Merge into `data/processed/turkey_monthly.csv`. Columns: one per asset (price/index level), plus `CASH` as a monthly return.
-4. `src/backtesting/faber_replication.py --csv data/processed/turkey_monthly.csv` runs the backtest.
+4. `src/backtesting/run_turkey.py` runs the Turkish backtest: signal computed in nominal TRY (main spec), real TRY or USD (RQ3); every result reported in nominal TRY, real TRY and USD. Headline results are in real TRY.
+5. `src/analysis/robustness.py` runs the robustness checks in real TRY (lookback, costs, leave-one-out, REIT dividend yield, TLREF cash, sub-periods, random-timing bootstrap) -> `results/tables/robustness_real_try.csv`. Not yet done: rebalancing-day test (needs daily data; bond and REIT series are monthly only), MSCI World (URTH) instead of SPY from 2012.
+   `src/visualization/plot_exposure.py` -> when each asset was held, cash share, returns in vs out.
+   Shared code: `src/strategies/sma_timing.py` (signal), `src/backtesting/engine.py` (equal-weight backtest), `src/analysis/metrics.py`, `src/analysis/currency.py` (unit conversion), `src/visualization/equity.py`. `faber_replication.py` (US replication) uses the same modules.
 
 Known data facts:
 - `src/preprocessing/build_monthly_dataset.py` builds `data/processed/turkey_monthly.csv` (5 assets + CASH) and `turkey_monthly_extra.csv` (USDTRY, CPI, deposit indices, TLREF, cash index).

@@ -27,7 +27,6 @@ import argparse
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 # ETF proxies for Faber's 5 asset classes (common ETF history starts around 2007)
@@ -48,6 +47,11 @@ CASH_TICKER = "^IRX"
 
 # Project paths: outputs are written under results/
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.analysis.metrics import summary_table  # noqa: E402
+from src.backtesting.engine import backtest  # noqa: E402
+from src.visualization.equity import plot_equity_drawdown  # noqa: E402
 TABLES_DIR = PROJECT_ROOT / "results" / "tables"
 FIGURES_DIR = PROJECT_ROOT / "results" / "figures"
 BACKTESTS_DIR = PROJECT_ROOT / "results" / "backtests"
@@ -84,110 +88,6 @@ def load_csv(path: str) -> tuple[pd.DataFrame, pd.Series]:
     return df.dropna(), cash.reindex(df.dropna().index).fillna(0.0)
 
 
-# ---------------------------------------------------------------- strategy
-def timing_signals(prices: pd.DataFrame, lookback: int = 10) -> pd.DataFrame:
-    """1 = month-end price above its SMA (hold), 0 = below (move to cash).
-    Months before the SMA is complete stay NaN."""
-    sma = prices.rolling(lookback).mean()
-    sig = (prices > sma).astype(float)
-    return sig.where(sma.notna())
-
-
-def backtest(prices: pd.DataFrame, cash: pd.Series, lookback: int = 10) -> dict:
-    """Timed and buy-and-hold returns per asset, plus equal-weight portfolios."""
-    rets = prices.pct_change()
-    sig = timing_signals(prices, lookback)
-
-    # the signal at the end of t applies to the return of t+1  ->  shift(1)
-    held = sig.shift(1)
-    timed = held * rets + (1 - held).mul(cash, axis=0)
-
-    # Common start: the month after the first valid signal
-    start = held.dropna().index[0]
-    rets, timed, held, cash_ = rets.loc[start:], timed.loc[start:], held.loc[start:], cash.loc[start:]
-
-    out = {
-        "asset_bh": rets,
-        "asset_timed": timed,
-        "held": held,
-        "cash": cash_,
-        # Monthly-rebalanced equal weight = average of the asset returns
-        "port_bh": rets.mean(axis=1).rename("Buy & Hold (EW)"),
-        "port_timed": timed.mean(axis=1).rename(f"Timing {lookback}m SMA (EW)"),
-    }
-    return out
-
-
-# ---------------------------------------------------------------- metrics
-def max_drawdown(r: pd.Series) -> float:
-    wealth = (1 + r).cumprod()
-    return (wealth / wealth.cummax() - 1).min()
-
-
-def stats(r: pd.Series, cash: pd.Series) -> dict:
-    r = r.dropna()
-    n_years = len(r) / 12
-    cagr = (1 + r).prod() ** (1 / n_years) - 1
-    vol = r.std() * np.sqrt(12)
-    excess = r - cash.reindex(r.index)
-    sharpe = excess.mean() / excess.std() * np.sqrt(12) if excess.std() > 0 else np.nan
-    # Downside deviation over all months, positive excess returns counted as 0 (standard definition)
-    downside = np.sqrt((np.minimum(excess, 0) ** 2).mean()) * np.sqrt(12)
-    sortino = excess.mean() * 12 / downside if downside > 0 else np.nan
-    return {
-        "CAGR": cagr,
-        "Volatility": vol,
-        "Sharpe": sharpe,
-        "Sortino": sortino,
-        "Max Drawdown": max_drawdown(r),
-        "Best Year": (1 + r).groupby(r.index.year).prod().max() - 1,
-        "Worst Year": (1 + r).groupby(r.index.year).prod().min() - 1,
-    }
-
-
-def summary_table(res: dict) -> pd.DataFrame:
-    cash = res["cash"]
-    rows = {}
-    rows[res["port_bh"].name] = stats(res["port_bh"], cash)
-    rows[res["port_timed"].name] = stats(res["port_timed"], cash)
-    for a in res["asset_bh"].columns:
-        rows[f"{a} B&H"] = stats(res["asset_bh"][a], cash)
-        s = stats(res["asset_timed"][a], cash)
-        held = res["held"][a]
-        s["% Months Invested"] = held.mean()
-        s["Trades / Year"] = held.diff().abs().sum() / (len(held) / 12)
-        rows[f"{a} Timed"] = s
-    return pd.DataFrame(rows).T
-
-
-def plot(res: dict, path: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 7), sharex=True,
-                                   gridspec_kw={"height_ratios": [2, 1]})
-    for r, color in [(res["port_bh"], "#9a9a9a"), (res["port_timed"], "#1f5fbf")]:
-        w = (1 + r).cumprod()
-        ax1.plot(w.index, w, label=r.name, color=color, lw=1.8)
-        ax2.plot(w.index, w / w.cummax() - 1, color=color, lw=1.4)
-    ax1.set_yscale("log")
-    ax1.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
-    ax1.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    ax1.set_ylabel("Growth of 1 unit invested (log)")
-    ax1.set_title("Faber timing model vs. buy & hold, equal-weight 5 asset classes")
-    ax1.legend(frameon=False)
-    ax2.set_ylabel("Drawdown")
-    ax2.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    for ax in (ax1, ax2):
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.grid(alpha=0.25)
-    fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    print(f"Figure saved: {path}")
-
-
 # ---------------------------------------------------------------- main
 def main() -> None:
     p = argparse.ArgumentParser(description="Faber TAA replication")
@@ -218,7 +118,8 @@ def main() -> None:
     pd.concat([res["port_bh"], res["port_timed"]], axis=1).to_csv(BACKTESTS_DIR / f"faber_monthly_returns_{tag}.csv")
     res["held"].to_csv(BACKTESTS_DIR / f"faber_signals_{tag}.csv")
     print(f"\nResults saved to results/tables and results/backtests ({tag})")
-    plot(res, FIGURES_DIR / f"faber_equity_drawdown_{tag}.png")
+    plot_equity_drawdown(res, FIGURES_DIR / f"faber_equity_drawdown_{tag}.png",
+                         "Faber timing model vs. buy & hold, equal-weight 5 asset classes")
 
 
 if __name__ == "__main__":
